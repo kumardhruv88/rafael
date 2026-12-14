@@ -47,7 +47,7 @@ const _euler = new Euler(0, 0, 0, 'YXZ');
  */
 export class FlightSession {
   readonly aircraft: Aircraft;
-  readonly assist: FlightAssist;
+  assist: FlightAssist;
   readonly mode: 'course' | 'free';
   readonly course: Course | null;
   readonly parS: number;

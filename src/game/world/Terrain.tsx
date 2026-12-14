@@ -150,7 +150,10 @@ export function Terrain({ focus, radius = 4, budget = 2, receiveShadow = false }
     ensure(Infinity);
     const map = chunks.current;
     return () => {
-      for (const m of map.values()) m.geometry.dispose();
+      for (const m of map.values()) {
+        m.parent?.remove(m);
+        m.geometry.dispose();
+      }
       map.clear();
       material.dispose();
     };

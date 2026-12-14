@@ -13,9 +13,11 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { ComingSoon } from './pages/ComingSoon';
 import { Hangar } from './pages/Hangar';
 import { MainMenu } from './pages/MainMenu';
+import { Play } from './pages/Play';
 import { Layout } from './ui/Layout';
 
 const router = createBrowserRouter([
+  { path: '/play', element: <Play /> },
   {
     element: <Layout />,
     children: [
@@ -28,10 +30,6 @@ const router = createBrowserRouter([
       {
         path: '/encyclopedia',
         element: <ComingSoon title="Encyclopedia" step={5} description="A full page for every aircraft: history, variants, specifications and cited sources." />,
-      },
-      {
-        path: '/play',
-        element: <ComingSoon title="Flight" step={3} description="Fly your selected aircraft over procedural mountains and valleys." />,
       },
       { path: '*', element: <ComingSoon title="Not found" step={0} description="This page does not exist." /> },
     ],
