@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.vercel/
+.env*
+!.env.example
+*.log
+.DS_Store
+# Local modelling reference images (copyrighted; never commit)
+reference/

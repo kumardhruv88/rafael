@@ -200,4 +200,4 @@ Validated at build time with **Zod**.
 ### Source register (`src/content/sources.json`)
 Every source ID maps to a title, URL, access date and licence. The encyclopedia shows the sources at the bottom of every page.
 
-**Approved public source types:** official air-force and navy websites, manufacturer press material, PIB (Press Information Bureau) releases, published books, museum records such as the IAF Museum at Palam, Wikipedia (only as a secondary pointer to primary sources).
+**Approved public source types:** official air-force and navy websites, manufacturer press material, PIB (Press Information Bureau) releases, published books, museum records such as the IAF Museum at Palam, Wikipedia, fighterjetsworld.com and combataircraft.com. Encyclopedia text is always written in our own words. See [doc 08 §1a](08-ASSET-PIPELINE-AND-LICENSING.md#1a-research-and-reference-sources) for what may be copied and what may only be referenced.

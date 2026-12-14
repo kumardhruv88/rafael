@@ -19,6 +19,19 @@
 | Flags | `flag-icons` | MIT |
 | Icons | **Lucide**, **Tabler Icons** | ISC / MIT |
 
+## 1a. Research and reference sources
+
+| Source | Use it for | Rules |
+|--------|-----------|-------|
+| **Wikipedia** (en.wikipedia.org) | Specs, history, variants, operators, combat records. Follow its citations to primary sources. | Text is **CC BY-SA 4.0**. Write encyclopedia articles **in our own words** and cite the page. Copying text verbatim would put our article under share-alike terms. |
+| **Wikimedia Commons** | Reference photos. Some images can be **shipped** in the game. | Many US military photos (USAF, US Navy, DoD) are **public domain**. Indian MoD and PIB images and others vary. Check each file's licence and record it in the asset register. |
+| **fighterjetsworld.com** | Aircraft background, news, history articles | Reference only. Paraphrase and cite. **Don't copy text or photos.** |
+| **combataircraft.com** | Encyclopedia by manufacturer, operators, tactics, formations (useful for AI tactics and wingman formations) | Reference only. Paraphrase and cite. **Don't copy text or photos.** |
+| **Google Images** | **Modelling reference only.** Shapes, proportions, panel lines, liveries, cockpit layouts, for building or checking 3D models in Blender. | Search results are mostly copyrighted. **Never ship an image from Google Images**, or trace one as a texture. Keep reference images out of the repo, in a local `reference/` folder listed in `.gitignore`. |
+| Official sources (indianairforce.nic.in, indiannavy.nic.in, hal-india.co.in, PIB, manufacturer sites) | Authoritative specs and service history | Preferred source when figures conflict |
+
+**Facts are free; expression is not.** Numbers such as a top speed or a first-flight year can be used anywhere. Someone else's sentences and photos cannot.
+
 ## 2. Model quality targets
 
 | LOD | Use | Triangles | Textures |
