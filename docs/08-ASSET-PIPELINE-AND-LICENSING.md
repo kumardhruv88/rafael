@@ -1,5 +1,9 @@
 # 08 — Asset Pipeline and Licensing (free sources only)
 
+## 0. Current approach: procedural models
+
+All aircraft are generated in code by `src/game/models/proceduralAircraft.ts` from the `model` parameters in `src/content/aircraft.ts`. These cover the fuselage profile, wing planform, sweep, dihedral, tails, canards, LERX, intakes, engines, propeller, canopy and national markings. This needs no downloads and raises no licensing questions, and each aircraft keeps its distinct silhouette. Any aircraft can later be upgraded to a hand-made GLB.
+
 ## 1. Free asset sources
 
 | Asset type | Source | Licence notes |

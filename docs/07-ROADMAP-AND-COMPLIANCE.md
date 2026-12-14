@@ -24,7 +24,11 @@
 
 ---
 
-## 2. Government-project compliance (verify with your department)
+## 2. Compliance notes
+
+> **Update:** VAYU is a personal portfolio project, not an official government website. The requirements below (NIC hosting, GIGW, CERT-In audit, MoD clearance) **do not apply**, and Vercel Hobby is fine. They are kept for reference only. The rules that still apply are asset licensing, citing sources, the official map of India, and accessibility as good practice.
+
+### 2a. If this ever became an official government site
 
 Because this is commissioned for the Government of India, these are **likely** requirements. Confirm each with your project officer or the NIC contact. They can change hosting and architecture decisions.
 

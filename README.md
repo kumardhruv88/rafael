@@ -5,7 +5,9 @@
 A browser-based 3D combat flight game and a fighter aircraft encyclopedia. Players pick from a catalogue of real fighter aircraft from many countries, from WWII piston fighters to 5th-generation stealth jets. They fly historical and training missions in real-time 3D, get scored, earn medals, and learn about every aircraft along the way.
 
 - **Engine:** React + Three.js via React Three Fiber
-- **Hosting:** Vercel, as static files (see the hosting caveat in [07-ROADMAP-AND-COMPLIANCE](docs/07-ROADMAP-AND-COMPLIANCE.md))
+- **Hosting:** Vercel (static build)
+- **Project type:** personal portfolio project
+- **3D models:** procedural, generated in code from each aircraft's parameters (see doc 08)
 - **Cost:** every tool, library and asset source in this plan is free or open source.
 
 ## Planning documents
