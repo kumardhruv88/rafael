@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
 import { useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import type { Quality } from '../stores/settings';
@@ -15,10 +15,10 @@ export type CameraMode = 'chase' | 'far' | 'cockpit';
 export const CAMERA_MODES: CameraMode[] = ['chase', 'far', 'cockpit'];
 
 const QUALITY = {
-  low: { terrainRadius: 3, clouds: 35, shadows: false, post: false },
-  medium: { terrainRadius: 4, clouds: 60, shadows: true, post: true },
-  high: { terrainRadius: 5, clouds: 90, shadows: true, post: true },
-} satisfies Record<Quality, { terrainRadius: number; clouds: number; shadows: boolean; post: boolean }>;
+  low: { terrainRadius: 3, clouds: 30, shadows: false, post: false, detail: { treeRing: 0, buildingRing: 1 } },
+  medium: { terrainRadius: 5, clouds: 55, shadows: true, post: true, detail: { treeRing: 1, buildingRing: 2 } },
+  high: { terrainRadius: 6, clouds: 80, shadows: true, post: true, detail: { treeRing: 1, buildingRing: 3 } },
+} satisfies Record<Quality, { terrainRadius: number; clouds: number; shadows: boolean; post: boolean; detail: { treeRing: number; buildingRing: number } }>;
 
 interface Props {
   session: FlightSession;
@@ -152,12 +152,13 @@ export function FlightScene(props: Props) {
   return (
     <>
       <WorldEnvironment focus={focus} viewDistance={view} shadows={q.shadows} />
-      <Terrain focus={focus} radius={q.terrainRadius} budget={2} receiveShadow={q.shadows} />
+      <Terrain focus={focus} radius={q.terrainRadius} detail={q.detail} receiveShadow={q.shadows} />
       <CloudField focus={focus} count={q.clouds} radius={view} />
       <PlayerRig {...props} focus={focus} />
       {q.post && (
-        <EffectComposer multisampling={4}>
-          <Bloom mipmapBlur intensity={0.7} luminanceThreshold={0.9} />
+        <EffectComposer multisampling={0}>
+          <SMAA />
+          <Bloom mipmapBlur intensity={0.6} luminanceThreshold={0.92} />
           <Vignette offset={0.3} darkness={0.55} />
         </EffectComposer>
       )}

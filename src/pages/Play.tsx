@@ -1,3 +1,4 @@
+import { PerformanceMonitor } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -33,6 +34,8 @@ function Flight({ onRestart }: { onRestart: () => void }) {
   const [cameraLabel, setCameraLabel] = useState<CameraMode>('chase');
   const [status, setStatus] = useState(session.status);
   const [showHint, setShowHint] = useState(true);
+  const maxDpr = quality === 'low' ? 1 : quality === 'medium' ? 1.5 : 2;
+  const [dpr, setDpr] = useState(Math.min(maxDpr, 1.25));
 
   useEffect(() => {
     input.attach();
@@ -66,10 +69,11 @@ function Flight({ onRestart }: { onRestart: () => void }) {
     <div className="fixed inset-0 bg-black">
       <Canvas
         shadows={quality !== 'low'}
-        dpr={quality === 'low' ? 1 : quality === 'medium' ? [1, 1.5] : [1, 2]}
+        dpr={dpr}
         camera={{ fov: 62, near: 0.3, far: 80000 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
+        <PerformanceMonitor onChange={({ factor }) => setDpr(Math.round(Math.min(maxDpr, 0.6 + factor * maxDpr) * 10) / 10)} />
         <FlightScene
           session={session}
           input={input}

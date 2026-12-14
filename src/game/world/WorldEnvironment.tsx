@@ -2,6 +2,8 @@ import { Environment, Lightformer, Sky } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
+import { getWaterMaterial, tickWater } from './materials';
+import { WATER_UV_SCALE } from './chunkBuilder';
 
 export const SUN_DIRECTION = new THREE.Vector3(-0.45, 0.42, -0.78).normalize();
 const FOG_COLOR = '#b4c6d6';
@@ -28,15 +30,25 @@ export function WorldEnvironment({ focus, viewDistance, shadows }: Props) {
   }, [scene, viewDistance]);
 
   const target = useMemo(() => new THREE.Object3D(), []);
+  const oceanSize = Math.ceil((viewDistance * 2.6) / 1600) * 1600;
+  const oceanGeo = useMemo(() => {
+    const g = new THREE.PlaneGeometry(oceanSize, oceanSize, 1, 1);
+    g.rotateX(-Math.PI / 2);
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * oceanSize * WATER_UV_SCALE, uv.getY(i) * oceanSize * WATER_UV_SCALE);
+    return g;
+  }, [oceanSize]);
+  useEffect(() => () => oceanGeo.dispose(), [oceanGeo]);
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const f = focus.current;
+    tickWater(clock.elapsedTime);
     if (sun.current) {
       sun.current.position.copy(f).addScaledVector(SUN_DIRECTION, 400);
       target.position.copy(f);
       target.updateMatrixWorld();
     }
-    if (water.current) water.current.position.set(Math.round(f.x / 500) * 500, 0, Math.round(f.z / 500) * 500);
+    if (water.current) water.current.position.set(Math.round(f.x / 800) * 800, -0.5, Math.round(f.z / 800) * 800);
   });
 
   return (
@@ -49,14 +61,14 @@ export function WorldEnvironment({ focus, viewDistance, shadows }: Props) {
         mieCoefficient={0.006}
         mieDirectionalG={0.85}
       />
-      <hemisphereLight args={['#cfe2ff', '#4a5a3a', 0.65]} />
+      <hemisphereLight args={['#d6e6ff', '#56663f', 0.95]} />
       <directionalLight
         ref={sun}
         target={target}
         color="#fff1dc"
-        intensity={2.6}
+        intensity={3.1}
         castShadow={shadows}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-45}
         shadow-camera-right={45}
         shadow-camera-top={45}
@@ -73,10 +85,7 @@ export function WorldEnvironment({ focus, viewDistance, shadows }: Props) {
         <Lightformer form="rect" intensity={0.35} color="#55643f" scale={[60, 20, 1]} position={[0, -20, 0]} rotation-x={-Math.PI / 2} />
         <Lightformer form="circle" intensity={6} color="#fff2d6" scale={6} position={SUN_DIRECTION.clone().multiplyScalar(30).toArray()} />
       </Environment>
-      <mesh ref={water} rotation-x={-Math.PI / 2} position-y={0} renderOrder={-1}>
-        <planeGeometry args={[viewDistance * 2.4, viewDistance * 2.4]} />
-        <meshStandardMaterial color="#1f4f6b" roughness={0.12} metalness={0.35} envMapIntensity={1.2} />
-      </mesh>
+      <mesh ref={water} geometry={oceanGeo} material={getWaterMaterial()} position-y={-0.5} />
     </>
   );
 }

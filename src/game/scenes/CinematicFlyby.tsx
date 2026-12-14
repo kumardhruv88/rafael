@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
-import { useMemo, useRef, type MutableRefObject } from 'react';
+import { PerformanceMonitor } from '@react-three/drei';
+import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
+import { useMemo, useRef, useState, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import type { Aircraft } from '../../content/types';
 import { AircraftModel, type EngineLive } from '../models/AircraftModel';
@@ -9,7 +10,7 @@ import { Terrain, TERRAIN_VIEW_DISTANCE } from '../world/Terrain';
 import { WorldEnvironment } from '../world/WorldEnvironment';
 import { groundHeight } from '../world/terrainHeight';
 
-const TERRAIN_RADIUS = 3;
+const TERRAIN_RADIUS = 4;
 
 /** The aircraft cruises over the terrain while the camera slowly orbits it, framed off-centre. */
 function Flyby({ aircraft, focus, framing }: { aircraft: Aircraft; focus: MutableRefObject<THREE.Vector3>; framing: number }) {
@@ -74,15 +75,18 @@ function Flyby({ aircraft, focus, framing }: { aircraft: Aircraft; focus: Mutabl
 export function CinematicFlyby({ aircraft, className, framing = 0.55 }: { aircraft: Aircraft; className?: string; framing?: number }) {
   const focus = useRef(new THREE.Vector3());
   const view = TERRAIN_VIEW_DISTANCE(TERRAIN_RADIUS);
+  const [dpr, setDpr] = useState(1.25);
   return (
     <div className={className}>
-      <Canvas dpr={[1, 1.5]} camera={{ fov: 38, near: 0.5, far: 60000 }} gl={{ antialias: true }}>
+      <Canvas dpr={dpr} camera={{ fov: 38, near: 0.5, far: 60000 }} gl={{ antialias: true }}>
+        <PerformanceMonitor onChange={({ factor }) => setDpr(Math.round((0.7 + 0.6 * factor) * 10) / 10)} />
         <WorldEnvironment focus={focus} viewDistance={view} shadows={false} />
-        <Terrain focus={focus} radius={TERRAIN_RADIUS} budget={1} />
+        <Terrain focus={focus} radius={TERRAIN_RADIUS} detail={{ treeRing: 1, buildingRing: 2 }} />
         <CloudField focus={focus} count={55} radius={14000} />
         <Flyby key={aircraft.id} aircraft={aircraft} focus={focus} framing={framing} />
-        <EffectComposer multisampling={4}>
-          <Bloom mipmapBlur intensity={0.6} luminanceThreshold={0.9} />
+        <EffectComposer multisampling={0}>
+          <SMAA />
+          <Bloom mipmapBlur intensity={0.5} luminanceThreshold={0.92} />
           <Vignette offset={0.3} darkness={0.7} />
         </EffectComposer>
       </Canvas>
