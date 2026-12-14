@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { AIRCRAFT, AIRCRAFT_BY_ID } from '../content/aircraft';
+import { AIRCRAFT, AIRCRAFT_BY_ID, SHORT_NAME } from '../content/aircraft';
 import { COURSES } from '../content/courses';
 import { useSettings } from '../stores/settings';
 import { cx } from './primitives';
@@ -68,7 +68,7 @@ function TopBar() {
             className="border border-line-strong px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-fg hover:border-active hover:text-active"
             title="Selected aircraft"
           >
-            ✈ {a.name.split(' ').slice(-1)[0]}
+            ✈ {SHORT_NAME[a.id] ?? a.name}
           </Link>
         )}
       </div>

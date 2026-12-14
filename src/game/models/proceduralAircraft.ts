@@ -76,14 +76,21 @@ function scaleUVs(geo: THREE.BufferGeometry, su: number, sv: number) {
 function fuselageRadius(m: ModelSpec, t: number): number {
   // t: 0 = nose, 1 = tail. Returns a fraction of max radius.
   const open = m.intake === 'nose' || m.intake === 'nose-cone';
-  const noseStart = open ? 0.62 : m.propulsion === 'prop' ? 0.42 : 0.03;
-  if (t < m.nose) {
-    const k = t / m.nose;
-    return noseStart + (1 - noseStart) * Math.pow(Math.sin((k * Math.PI) / 2), 0.75);
+  const jet = m.propulsion === 'jet';
+  const noseStart = open ? 0.62 : jet ? 0.0 : 0.42;
+  // Jets get a longer, sharper ogive nose; props a blunt engine cowling
+  const noseLen = open ? m.nose : jet ? Math.min(0.42, m.nose * 1.35) : m.nose;
+  if (t < noseLen) {
+    const k = t / noseLen;
+    const exp = open ? 0.8 : jet ? 1.05 : 0.7;
+    return noseStart + (1 - noseStart) * Math.pow(Math.sin((k * Math.PI) / 2), exp);
   }
-  const taperStart = m.propulsion === 'prop' ? 0.45 : 0.62;
+  const taperStart = jet ? 0.6 : 0.42;
   return 1 + (m.tailTaper - 1) * smooth(taperStart, 1, t);
 }
+
+/** Fuselages read better slimmer than their max-radius parameter suggests. */
+const radiusOf = (m: ModelSpec) => m.radius * (m.propulsion === 'jet' ? 0.84 : 0.92);
 
 function buildFuselage(m: ModelSpec, from = 0, to = 1): THREE.BufferGeometry {
   const L = m.length;
@@ -91,9 +98,9 @@ function buildFuselage(m: ModelSpec, from = 0, to = 1): THREE.BufferGeometry {
   const n = 40;
   for (let i = n; i >= 0; i--) {
     const t = from + ((to - from) * i) / n;
-    pts.push(new THREE.Vector2(Math.max(0.005, fuselageRadius(m, t) * m.radius), L * (1 - t)));
+    pts.push(new THREE.Vector2(Math.max(0.005, fuselageRadius(m, t) * radiusOf(m)), L * (1 - t)));
   }
-  const geo = new THREE.LatheGeometry(pts, m.facets ?? 28);
+  const geo = new THREE.LatheGeometry(pts, m.facets ?? 36);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, L / 2);
   if (m.facets) geo.rotateZ(Math.PI / m.facets);
@@ -103,82 +110,104 @@ function buildFuselage(m: ModelSpec, from = 0, to = 1): THREE.BufferGeometry {
 }
 
 // ───────────────────────── Lifting surfaces ─────────────────────────
-function planformPoints(s: SurfaceSpec, half: number): [number, number][] {
-  const tanS = Math.tan(s.sweep * DEG);
-  if (s.shape === 'elliptical') {
-    const lead: [number, number][] = [];
-    const trail: [number, number][] = [];
-    const n = 16;
-    for (let i = 0; i <= n; i++) {
-      const eta = i / n;
-      const c = Math.max(s.tip * 0.25, s.root * Math.sqrt(1 - eta * eta * 0.985));
-      const le = (s.root - c) * 0.3 + tanS * eta * half;
-      lead.push([eta * half, le]);
-      trail.push([eta * half, le + c]);
+interface Station {
+  /** distance along the span (or height, for fins) */
+  s: number;
+  /** leading-edge offset aft of the root leading edge */
+  le: number;
+  chord: number;
+  /** thickness-to-chord ratio */
+  tc: number;
+}
+
+/** NACA 4-digit symmetric half-thickness, closed trailing edge. x in 0..1. */
+const nacaHalf = (x: number, tc: number) =>
+  5 * tc * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+
+function surfaceStations(spanLen: number, root: number, tip: number, sweep: number, tcRoot: number, tcTip: number, elliptical = false): Station[] {
+  const tanS = Math.tan(sweep * DEG);
+  const n = elliptical ? 16 : 6;
+  const out: Station[] = [];
+  for (let i = 0; i <= n; i++) {
+    const eta = i / n;
+    let chord: number;
+    let le: number;
+    if (elliptical) {
+      chord = Math.max(tip * 0.3, root * Math.sqrt(1 - eta * eta * 0.97));
+      le = (root - chord) * 0.3 + tanS * eta * spanLen;
+    } else {
+      chord = root + (tip - root) * eta;
+      le = tanS * eta * spanLen;
     }
-    return [...lead, ...trail.reverse()];
+    out.push({ s: eta * spanLen, le, chord, tc: tcRoot + (tcTip - tcRoot) * eta });
   }
-  return [
-    [0, 0],
-    [half, tanS * half],
-    [half, tanS * half + s.tip],
-    [0, s.root],
-  ];
+  // Rounded tip cap: one extra station that closes the surface
+  const last = out[out.length - 1];
+  out.push({ s: last.s + Math.min(0.06, last.chord * 0.04), le: last.le + last.chord * 0.04, chord: last.chord * 0.9, tc: 0 });
+  return out;
 }
 
-/** One half of a wing or tailplane. side = +1 right, −1 left. */
-function buildHalfSurface(s: SurfaceSpec, side: 1 | -1, thicknessRatio: number): THREE.BufferGeometry {
-  const half = s.span / 2;
-  const shape = new THREE.Shape(planformPoints(s, half).map(([x, y]) => new THREE.Vector2(x * side, y)));
-  const depth = Math.max(0.03, s.root * thicknessRatio);
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: depth * 0.45,
-    bevelSize: Math.min(depth * 0.45, 0.06),
-    bevelSegments: 2,
-    curveSegments: 4,
-  });
-  geo.rotateX(Math.PI / 2);
-  geo.translate(0, depth / 2, 0);
-  // Thin the surface toward the tip
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const f = 1 - 0.6 * Math.min(1, Math.abs(pos.getX(i)) / half);
-    pos.setY(i, pos.getY(i) * f);
+/**
+ * Builds a thin, airfoil-section surface: rounded leading edge, sharp trailing edge.
+ * 'h' = horizontal (span along ±X), 'v' = vertical (span along +Y).
+ */
+function airfoilSurface(stations: Station[], orientation: 'h' | 'v', side: 1 | -1, dihedralDeg = 0): THREE.BufferGeometry {
+  const M = 18;
+  const us: number[] = [];
+  for (let j = 0; j <= M; j++) us.push((1 - Math.cos((Math.PI * j) / M)) / 2);
+  const dih = Math.tan(dihedralDeg * DEG);
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const cols = M + 1;
+
+  for (const face of [1, -1]) {
+    const base = pos.length / 3;
+    for (const st of stations) {
+      for (const u of us) {
+        const t = face * nacaHalf(u, st.tc) * st.chord;
+        const z = st.le + u * st.chord;
+        if (orientation === 'h') pos.push(side * st.s, t + st.s * dih, z);
+        else pos.push(t, st.s, z);
+        uv.push(st.s * 0.35, z * 0.35);
+      }
+    }
+    // Winding so that normals point outward on each face
+    let flip = orientation === 'h' ? side < 0 : true;
+    if (face < 0) flip = !flip;
+    for (let i = 0; i < stations.length - 1; i++) {
+      for (let j = 0; j < M; j++) {
+        const a = base + i * cols + j;
+        const b = a + cols;
+        const c = a + 1;
+        const d = b + 1;
+        if (!flip) idx.push(a, c, b, b, c, d);
+        else idx.push(a, b, c, b, d, c);
+      }
+    }
   }
-  geo.rotateZ(side * (s.dihedral ?? 0) * DEG);
-  scaleUVs(geo, 0.35, 0.35);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
 }
 
-function buildFin(f: FinSpec): THREE.BufferGeometry {
-  const tanS = Math.tan(f.sweep * DEG);
-  const shape = new THREE.Shape([
-    new THREE.Vector2(0, 0),
-    new THREE.Vector2(tanS * f.height, f.height),
-    new THREE.Vector2(tanS * f.height + f.tip, f.height),
-    new THREE.Vector2(f.root, 0),
-  ]);
-  const depth = Math.max(0.04, f.root * 0.05);
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: depth * 0.4,
-    bevelSize: Math.min(depth * 0.4, 0.05),
-    bevelSegments: 2,
-  });
-  geo.rotateY(-Math.PI / 2);
-  geo.translate(depth / 2, 0, 0);
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const k = 1 - 0.55 * Math.min(1, Math.max(0, pos.getY(i) / f.height));
-    pos.setX(i, pos.getX(i) * k);
-  }
-  scaleUVs(geo, 0.35, 0.35);
-  geo.computeVertexNormals();
-  return geo;
+/** One half of a wing or tailplane. side = +1 right, −1 left. tcRoot = root thickness ratio. */
+function buildHalfSurface(s: SurfaceSpec, side: 1 | -1, tcRoot: number): THREE.BufferGeometry {
+  const st = surfaceStations(s.span / 2, s.root, s.tip, s.sweep, tcRoot, tcRoot * 0.7, s.shape === 'elliptical');
+  return airfoilSurface(st, 'h', side, s.dihedral ?? 0);
+}
+
+function buildFin(f: FinSpec, tc: number): THREE.BufferGeometry {
+  return airfoilSurface(surfaceStations(f.height, f.root, f.tip, f.sweep, tc, tc * 0.7), 'v', 1);
+}
+
+/** Half-thickness of a surface's upper skin at a span fraction, for placing markings. */
+function surfaceTopAt(s: SurfaceSpec, tcRoot: number, eta: number) {
+  const chord = s.root + (s.tip - s.root) * eta;
+  return nacaHalf(0.45, tcRoot * (1 - 0.3 * eta)) * chord;
 }
 
 // ───────────────────────── Markings ─────────────────────────
@@ -237,7 +266,7 @@ function markingMesh(marking: Marking, diameter: number): THREE.Group {
 export function buildAircraft(a: Aircraft): AircraftRig {
   const m = a.model;
   const L = m.length;
-  const R = m.radius;
+  const R = radiusOf(m);
   const ws = m.widthScale ?? 1;
   const hs = m.heightScale ?? 1;
   const zAt = (fromNose: number) => -L / 2 + fromNose;
@@ -285,16 +314,28 @@ export function buildAircraft(a: Aircraft): AircraftRig {
 
   // Canopy
   {
-    const halfW = Math.min(R * 0.55, 0.55);
-    const geo = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
-    geo.scale(halfW, m.canopy.height, m.canopy.length / 2);
+    // Teardrop canopy: steep windscreen at the front, long taper behind the pilot
+    const halfW = Math.min(R * 0.5, 0.5);
+    const len = m.canopy.length;
+    const pts: THREE.Vector2[] = [];
+    const n = 24;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n; // 0 = rear, 1 = front
+      const u = 1 - t;
+      const r = u < 0.36 ? Math.pow(Math.sin((u / 0.36) * (Math.PI / 2)), 0.65) : Math.pow(Math.cos(((u - 0.36) / 0.64) * (Math.PI / 2)), 0.85);
+      pts.push(new THREE.Vector2(Math.max(0.002, r * halfW), t * len));
+    }
+    const geo = new THREE.LatheGeometry(pts, 28, -Math.PI / 2, Math.PI);
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(0, 0, len / 2);
+    geo.scale(1, m.canopy.height / halfW, 1);
     const mesh = add(geo, glass, 'canopy');
-    mesh.position.set(0, rAt(m.canopy.z) * hs * 0.82, zAt(m.canopy.z));
+    mesh.position.set(0, rAt(m.canopy.z) * hs * 0.8, zAt(m.canopy.z));
     mesh.castShadow = false;
   }
 
-  // Wings, tailplanes, canards
-  const thickness = m.propulsion === 'prop' ? 0.075 : 0.045;
+  // Wings, tailplanes, canards: thin airfoil sections
+  const thickness = m.propulsion === 'prop' ? 0.13 : 0.055;
   const placeSurface = (s: SurfaceSpec, ratio: number, mat: THREE.Material, name: string) => {
     for (const side of [1, -1] as const) {
       const mesh = add(buildHalfSurface(s, side, ratio), mat, `${name}_${side > 0 ? 'R' : 'L'}`);
@@ -328,12 +369,13 @@ export function buildAircraft(a: Aircraft): AircraftRig {
   {
     const f = m.fin;
     const topY = (z: number) => rAt(z) * hs * 0.72;
+    const finTc = m.propulsion === 'prop' ? 0.1 : 0.055;
     if (f.count === 1) {
-      const mesh = add(buildFin(f), skin, 'fin');
+      const mesh = add(buildFin(f, finTc), skin, 'fin');
       mesh.position.set(0, topY(f.z) + (f.y ?? 0), zAt(f.z));
     } else {
       for (const side of [1, -1] as const) {
-        const mesh = add(buildFin(f), skin, `fin_${side}`);
+        const mesh = add(buildFin(f, finTc), skin, `fin_${side}`);
         mesh.rotation.z = -side * (f.cant ?? 0) * DEG;
         mesh.position.set((side * (f.spacing ?? 2)) / 2, topY(f.z) * 0.8 + (f.y ?? 0), zAt(f.z));
       }
@@ -341,13 +383,35 @@ export function buildAircraft(a: Aircraft): AircraftRig {
   }
 
   // Intakes
-  const intakeBox = (w: number, h: number, len: number, x: number, y: number, z: number) => {
-    const box = add(new THREE.BoxGeometry(w, h, len), skin, 'intake');
-    box.position.set(x, y, z + len / 2);
-    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.82, h * 0.78), hole);
-    mouth.position.set(x, y, z - 0.002);
-    mouth.rotation.y = Math.PI;
-    root.add(mouth);
+  /** Rounded, raked intake duct that tapers back into the fuselage. Front cap = dark mouth. */
+  const intakeBox = (w: number, h: number, len: number, x: number, y: number, z: number, rake = 0.45) => {
+    const r = Math.min(w, h) * 0.32;
+    const shape = new THREE.Shape();
+    shape.moveTo(-w / 2 + r, -h / 2);
+    shape.lineTo(w / 2 - r, -h / 2);
+    shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+    shape.lineTo(w / 2, h / 2 - r);
+    shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+    shape.lineTo(-w / 2 + r, h / 2);
+    shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+    shape.lineTo(-w / 2, -h / 2 + r);
+    shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false, curveSegments: 5, steps: 6 });
+    const p = geo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const pz = p.getZ(i);
+      const k = 1 - 0.55 * smooth(len * 0.35, len, pz);
+      const py = p.getY(i);
+      p.setX(i, p.getX(i) * k);
+      p.setY(i, py * k);
+      if (pz < 1e-4) p.setZ(i, -(py / h) * h * rake);
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, [hole, skin]);
+    mesh.castShadow = true;
+    mesh.name = 'intake';
+    mesh.position.set(x, y, z);
+    root.add(mesh);
   };
   if (m.intake === 'nose' || m.intake === 'nose-cone') {
     const mouthR = fuselageRadius(m, 0) * R;
@@ -365,16 +429,16 @@ export function buildAircraft(a: Aircraft): AircraftRig {
     const z0 = L * (m.propulsion === 'jet' ? 0.27 : 0.3);
     const len = L * 0.3;
     for (const side of [1, -1]) {
-      intakeBox(R * 0.45, R * 0.95, len, side * (rAt(z0 + len / 2) * ws + R * 0.12), -R * 0.1 * hs, zAt(z0));
+      intakeBox(R * 0.5, R * 0.95, len, side * (rAt(z0 + len * 0.3) * ws * 0.92 + R * 0.12), -R * 0.12 * hs, zAt(z0), 0.25);
     }
   } else if (m.intake === 'chin') {
-    intakeBox(R * 1.0, R * 0.6, L * 0.24, 0, -rAt(L * 0.35) * hs * 0.95, zAt(L * 0.3));
+    intakeBox(R * 1.0, R * 0.55, L * 0.26, 0, -rAt(L * 0.35) * hs * 0.82, zAt(L * 0.3), -0.35);
   } else if (m.intake === 'belly') {
     if (m.propulsion === 'prop') {
-      intakeBox(R * 0.7, R * 0.55, L * 0.22, 0, -R * hs * 1.05, zAt(L * 0.42));
+      intakeBox(R * 0.7, R * 0.5, L * 0.22, 0, -R * hs * 0.98, zAt(L * 0.42), -0.3);
     } else {
       const sp = (m.engineSpacing ?? R) / 2;
-      for (const side of [1, -1]) intakeBox(R * 0.72, R * 0.75, L * 0.27, side * sp, -R * hs * 0.85, zAt(L * 0.33));
+      for (const side of [1, -1]) intakeBox(R * 0.7, R * 0.62, L * 0.28, side * sp, -R * hs * 0.8, zAt(L * 0.33), -0.5);
     }
   }
 
@@ -485,7 +549,7 @@ export function buildAircraft(a: Aircraft): AircraftRig {
     const chord = w.root + (w.tip - w.root) * eta;
     const d = Math.min(Math.max(chord * 0.55, 0.55), 1.5, half * 0.45);
     const dih = Math.tan((w.dihedral ?? 0) * DEG);
-    const topY = (w.y ?? 0) * R + Math.max(0.03, w.root * thickness) * (1 - 0.6 * eta) * 0.55;
+    const topY = (w.y ?? 0) * R + surfaceTopAt(w, thickness, eta);
     for (const side of [1, -1]) {
       const g = markingMesh(marking, d);
       g.rotation.x = -Math.PI / 2;

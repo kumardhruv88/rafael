@@ -789,3 +789,24 @@ export const ERA_LABEL: Record<Aircraft['era'], string> = {
 };
 
 export const ERA_ORDER: Aircraft['era'][] = ['ww2', 'early', 'coldwar', 'gen4', 'gen45', 'gen5'];
+
+/** Compact display names for tight UI (top bar, HUD). */
+export const SHORT_NAME: Record<string, string> = {
+  'spitfire-mk9': 'Spitfire',
+  p51d: 'Mustang',
+  bf109g: 'Bf 109',
+  'f86-sabre': 'Sabre',
+  mig15: 'MiG-15',
+  gnat: 'Gnat',
+  hunter: 'Hunter',
+  mig21: 'MiG-21',
+  f4e: 'Phantom II',
+  mirage2000: 'Mirage 2000',
+  f16: 'F-16',
+  mig29: 'MiG-29',
+  su30mki: 'Su-30MKI',
+  rafale: 'Rafale',
+  tejas: 'Tejas',
+  f22: 'F-22',
+  su57: 'Su-57',
+};

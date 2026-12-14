@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AIRCRAFT, AIRCRAFT_BY_ID, ERA_LABEL, ERA_ORDER } from '../content/aircraft';
-import { COUNTRIES } from '../content/countries';
+import { Flag, Flags } from '../ui/Flag';
 import type { Aircraft, Era } from '../content/types';
 import { AircraftShowcase } from '../game/models/AircraftShowcase';
 import { ratingsFor } from '../game/sim/performance';
@@ -19,8 +19,8 @@ function AircraftRow({ a, selected, onSelect }: { a: Aircraft; selected: boolean
         selected ? 'border-active bg-active/8' : 'border-transparent hover:bg-raised',
       )}
     >
-      <span className="w-6 text-center text-base" aria-hidden>
-        {COUNTRIES[a.countries[a.countries.length - 1]].flag}
+      <span className="flex w-6 justify-center" aria-hidden>
+        <Flag code={a.countries[a.countries.length - 1]} />
       </span>
       <span className="min-w-0 flex-1">
         <span className={cx('block truncate font-mono text-xs font-semibold', selected ? 'text-active' : 'text-fg')}>
@@ -143,7 +143,7 @@ export function Hangar() {
               {a.indianService.serviceName ? ` · ${a.indianService.serviceName}` : ''}
             </Chip>
           )}
-          <span className="text-sm">{a.countries.map((c) => COUNTRIES[c].flag).join(' ')}</span>
+          <Flags codes={a.countries} />
         </div>
 
         <p className="text-sm leading-relaxed text-fg-2">{a.summary}</p>
