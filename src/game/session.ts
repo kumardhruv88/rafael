@@ -12,6 +12,7 @@ import { COURSE_BY_ID } from '../content/courses';
 import { MS_TO_KTS } from './sim/atmosphere';
 import { createControls, createFlightState, stepFlight, type FlightAssist, type FlightState } from './sim/flightModel';
 import { groundHeight } from './world/terrainHeight';
+import { CombatSystem, createWeaponInput } from './combat/combat';
 
 export const FIXED_DT = 1 / 120;
 
@@ -53,6 +54,10 @@ export class FlightSession {
   readonly parS: number;
   readonly state: FlightState;
   readonly controls = createControls();
+  readonly weaponInput = createWeaponInput();
+  readonly combat: CombatSystem | null;
+  /** Why the flight ended in a loss. */
+  deathCause = '';
   status: SessionStatus = 'running';
   timeS = 0;
   nextGate = 0;
@@ -86,6 +91,7 @@ export class FlightSession {
       const y = groundHeight(0, 2000) + 900;
       this.state = createFlightState(new Vector3(0, y, 2000), 0, cruise);
     }
+    this.combat = opts.mode === 'free' ? new CombatSystem(aircraft, this.state.pos, 0, groundHeight) : null;
     this.state.throttle = 0.8;
     this.telemetry.gateCount = this.course?.gates.length ?? 0;
     this.prevPos.copy(this.state.pos);
@@ -123,9 +129,20 @@ export class FlightSession {
 
     // Terrain or sea impact
     if (s.pos.y < groundHeight(s.pos.x, s.pos.z) + 1.2) {
+      this.deathCause = s.pos.y < 2 ? 'Ditched in the water' : 'Flew into the ground';
       this.status = 'crashed';
       this.endedAt = this.timeS;
       return;
+    }
+
+    if (this.combat) {
+      const death = this.combat.update(dt, s, this.weaponInput);
+      if (death) {
+        this.deathCause = death;
+        this.status = 'crashed';
+        this.endedAt = this.timeS;
+        return;
+      }
     }
 
     if (this.course && this.nextGate < this.course.gates.length) {

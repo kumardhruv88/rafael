@@ -587,3 +587,41 @@ export function animateRig(rig: AircraftRig, throttle: number, ab: number, propA
     rig.flames.forEach((f, i) => f.scale.set(1, 1, len * (i % 2 ? 0.7 : 1)));
   }
 }
+
+export interface CockpitAnchor {
+  /** Pilot eye position in aircraft-local coordinates. */
+  eye: THREE.Vector3;
+  /** Canopy sill height relative to the eye (negative). */
+  sill: number;
+  /** Fuselage half-width at the cockpit. */
+  halfWidth: number;
+  /** Canopy half-width and height. */
+  canopyHalfWidth: number;
+  canopyHeight: number;
+  canopyLength: number;
+  /** Canopy centre z relative to the eye. */
+  canopyCenter: number;
+}
+
+/** Where the pilot sits, derived from the same fuselage profile as the external model. */
+export function cockpitAnchor(a: Aircraft): CockpitAnchor {
+  const m = a.model;
+  const L = m.length;
+  const R = radiusOf(m);
+  const hs = m.heightScale ?? 1;
+  const ws = m.widthScale ?? 1;
+  const r = fuselageRadius(m, Math.min(1, Math.max(0, m.canopy.z / L))) * R;
+  const base = r * hs * 0.8;
+  const center = -L / 2 + m.canopy.z;
+  const eyeY = base + m.canopy.height * 0.55;
+  const eyeZ = center + m.canopy.length * 0.08;
+  return {
+    eye: new THREE.Vector3(0, eyeY, eyeZ),
+    sill: base - eyeY,
+    halfWidth: Math.max(0.42, r * ws),
+    canopyHalfWidth: Math.min(R * 0.5, 0.5),
+    canopyHeight: m.canopy.height,
+    canopyLength: m.canopy.length,
+    canopyCenter: center - eyeZ,
+  };
+}
